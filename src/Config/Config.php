@@ -13,14 +13,12 @@ namespace Astrel\Sdk\Config;
 final class Config
 {
     /**
-     * @param list<Trigger>          $triggers ordered by priority
-     * @param array<string, Aspect>  $aspects  keyed by slug
+     * @param array<string, Aspect> $aspects keyed by slug
      */
     public function __construct(
         public readonly int $schemaVersion,
         public readonly string $publishedAt,
         public readonly LotterySettings $lottery,
-        public readonly array $triggers,
         public readonly array $aspects,
     ) {
     }

@@ -37,6 +37,8 @@ final class ClientTest extends TestCase
     {
         return new Options(
             endpoint: 'https://cdn.astrel.io/acme/proj123/development.json',
+            pollInterval: $overrides['pollInterval'] ?? 60,
+            pollJitter: $overrides['pollJitter'] ?? 0.0,
             fetchOnInit: $overrides['fetchOnInit'] ?? true,
             clock: $this->clock,
             store: $overrides['store'] ?? new InMemoryConfigStore(),
@@ -226,6 +228,30 @@ final class ClientTest extends TestCase
         $client->getBoolean('new-checkout', 'user-789');
 
         self::assertSame([], $events);
+    }
+
+    public function testOverriddenAspectResolvesViaOverride(): void
+    {
+        $this->http->push($this->jsonResponse(Fixtures::newCheckout()));
+        $client = new Client($this->options());
+
+        // "force-checkout" is backend-pinned to true via the override layer.
+        self::assertTrue($client->getBoolean('force-checkout', 'user-123'));
+        self::assertSame(ResolutionLayer::Override, $client->getDetails('force-checkout')->via);
+    }
+
+    public function testIsStaleRespectsPollInterval(): void
+    {
+        $this->http->push($this->jsonResponse(Fixtures::newCheckout()));
+        $client = new Client($this->options(['pollInterval' => 30, 'pollJitter' => 0.0]));
+
+        self::assertFalse($client->isStale());
+
+        $this->clock->advance(29);
+        self::assertFalse($client->isStale());
+
+        $this->clock->advance(1);
+        self::assertTrue($client->isStale());
     }
 
     public function testGetDetailsExplainsDecision(): void

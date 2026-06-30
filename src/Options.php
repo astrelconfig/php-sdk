@@ -38,6 +38,9 @@ final class Options
     /**
      * @param string                       $endpoint      HTTPS CDN URL of the published config
      * @param int                          $pollInterval  seconds after which config is considered stale
+     * @param float                        $pollJitter    fraction (0..1) of random jitter applied to the
+     *                                                    poll interval to avoid synchronised "thundering herd"
+     *                                                    refreshes across processes (e.g. 0.2 = ±20%)
      * @param bool                         $fetchOnInit   fetch synchronously when the client is constructed
      * @param int                          $backoffBaseSeconds initial retry delay after a failed fetch
      * @param int                          $backoffMaxSeconds  maximum retry delay
@@ -52,6 +55,7 @@ final class Options
     public function __construct(
         public readonly string $endpoint,
         public readonly int $pollInterval = 60,
+        public readonly float $pollJitter = 0.2,
         public readonly bool $fetchOnInit = true,
         public readonly int $backoffBaseSeconds = 1,
         public readonly int $backoffMaxSeconds = 300,
@@ -68,6 +72,9 @@ final class Options
         }
         if ($pollInterval < 0) {
             throw new \InvalidArgumentException('Astrel Options: pollInterval must not be negative');
+        }
+        if ($pollJitter < 0.0 || $pollJitter >= 1.0) {
+            throw new \InvalidArgumentException('Astrel Options: pollJitter must be in the range [0, 1)');
         }
     }
 }

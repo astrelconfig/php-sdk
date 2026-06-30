@@ -25,8 +25,16 @@ final class ConfigParserTest extends TestCase
 
         self::assertSame(1, $config->schemaVersion);
         self::assertTrue($config->hasAspect('new-checkout'));
-        self::assertSame(AspectType::Boolean, $config->aspect('new-checkout')?->type);
-        self::assertCount(1, $config->triggers);
+
+        $newCheckout = $config->aspect('new-checkout');
+        self::assertNotNull($newCheckout);
+        self::assertSame(AspectType::Boolean, $newCheckout->type);
+        self::assertFalse($newCheckout->overridden);
+
+        $forceCheckout = $config->aspect('force-checkout');
+        self::assertNotNull($forceCheckout);
+        self::assertTrue($forceCheckout->overridden);
+
         self::assertTrue($config->lottery->supported);
     }
 
@@ -40,9 +48,12 @@ final class ConfigParserTest extends TestCase
             ],
         ]);
 
-        self::assertSame([], $config->triggers);
         self::assertTrue($config->lottery->supported);
-        self::assertTrue($config->aspect('flag')?->default);
+
+        $flag = $config->aspect('flag');
+        self::assertNotNull($flag);
+        self::assertTrue($flag->default);
+        self::assertFalse($flag->overridden);
     }
 
     public function testRejectsNewerSchemaVersion(): void
@@ -97,13 +108,28 @@ final class ConfigParserTest extends TestCase
         $this->parser->parse($payload);
     }
 
-    public function testRejectsInvalidTriggerSlug(): void
+    public function testRejectsNonBooleanOverridden(): void
     {
         $payload = Fixtures::newCheckout();
-        $payload['triggers'][0]['slug'] = 'Not Valid';
+        $payload['aspects']['force-checkout']['overridden'] = 'yes';
 
         $this->expectException(ConfigValidationException::class);
         $this->parser->parse($payload);
+    }
+
+    public function testOverriddenDefaultsToFalseWhenAbsent(): void
+    {
+        $config = $this->parser->parse([
+            'schema_version' => 1,
+            'published_at' => '2026-06-13T00:00:00Z',
+            'aspects' => [
+                'flag' => ['type' => 'boolean', 'default' => false],
+            ],
+        ]);
+
+        $flag = $config->aspect('flag');
+        self::assertNotNull($flag);
+        self::assertFalse($flag->overridden);
     }
 
     public function testUnknownAlgorithmIsToleratedButMarkedUnsupported(): void

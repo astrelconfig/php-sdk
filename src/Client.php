@@ -53,12 +53,20 @@ final class Client implements ClientInterface
     private bool $shutdown = false;
     private ?ConfigFetcher $fetcher = null;
 
+    /**
+     * Poll interval with a stable, per-instance random jitter applied, so that
+     * many processes sharing the same interval don't all refresh in lockstep
+     * (thundering herd). Computed once at construction.
+     */
+    private readonly int $effectivePollInterval;
+
     public function __construct(private readonly Options $options)
     {
         $this->evaluator = new Evaluator();
         $this->parser = new ConfigParser();
         $this->logger = $options->logger;
         $this->backoff = new Backoff($options->clock, $options->backoffBaseSeconds, $options->backoffMaxSeconds);
+        $this->effectivePollInterval = $this->jitteredPollInterval();
 
         $this->bootstrapFromStore();
 
@@ -82,7 +90,25 @@ final class Client implements ClientInterface
             return true;
         }
 
-        return ($this->options->clock->timestamp() - $this->lastFetchAt) >= $this->options->pollInterval;
+        return ($this->options->clock->timestamp() - $this->lastFetchAt) >= $this->effectivePollInterval;
+    }
+
+    /**
+     * The configured poll interval with ±(pollJitter) random spread applied.
+     */
+    private function jitteredPollInterval(): int
+    {
+        $interval = $this->options->pollInterval;
+        if ($this->options->pollJitter <= 0.0 || $interval <= 0) {
+            return $interval;
+        }
+
+        $spread = (int) round($interval * $this->options->pollJitter);
+        if ($spread <= 0) {
+            return $interval;
+        }
+
+        return max(0, $interval + random_int(-$spread, $spread));
     }
 
     public function refresh(): bool

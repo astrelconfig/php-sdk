@@ -12,7 +12,8 @@ use Astrel\Sdk\Exception\UnknownAspectException;
  * the same config and inputs always yield the same result.
  *
  * Fixed order (non-configurable):
- *   1. Triggers — first active trigger that names the aspect wins (global).
+ *   1. Override — the backend has pinned the aspect (global, identifier-
+ *      independent); the forced value lives in the aspect's default.
  *   2. Lottery  — if the aspect has buckets, the algorithm is supported and a
  *      non-empty identifier was supplied.
  *   3. Default  — the aspect's base value.
@@ -29,16 +30,10 @@ final class Evaluator
             throw new UnknownAspectException($slug);
         }
 
-        // 1. Triggers (global overrides, identifier-independent).
-        foreach ($config->triggers as $trigger) {
-            if ($trigger->overrides($slug)) {
-                return new Details(
-                    $trigger->aspects[$slug],
-                    $aspect->type,
-                    ResolutionLayer::Trigger,
-                    triggerSlug: $trigger->slug,
-                );
-            }
+        // 1. Override (backend-pinned, identifier-independent). The forced value
+        //    is carried in the aspect's default.
+        if ($aspect->overridden) {
+            return new Details($aspect->default, $aspect->type, ResolutionLayer::Override);
         }
 
         // 2. Lottery (deterministic rollout). Skipped when the algorithm is

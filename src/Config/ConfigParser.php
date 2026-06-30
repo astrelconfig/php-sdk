@@ -25,8 +25,6 @@ final class ConfigParser
     /** The highest schema major version this SDK understands. */
     public const SUPPORTED_SCHEMA_VERSION = 1;
 
-    private const SLUG_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
-
     private const KNOWN_ALGORITHMS = [LotterySettings::DEFAULT_ALGORITHM];
 
     /**
@@ -55,7 +53,6 @@ final class ConfigParser
         }
 
         $settings = $this->parseLotterySettings($payload['lottery'] ?? null);
-        $triggers = $this->parseTriggers($payload['triggers'] ?? []);
 
         $aspects = [];
         /** @var array<string, mixed> $rawAspects */
@@ -64,7 +61,7 @@ final class ConfigParser
             $aspects[(string) $slug] = $this->parseAspect((string) $slug, $raw);
         }
 
-        return new Config($version, $publishedAt, $settings, $triggers, $aspects);
+        return new Config($version, $publishedAt, $settings, $aspects);
     }
 
     private function parseLotterySettings(mixed $raw): LotterySettings
@@ -84,45 +81,6 @@ final class ConfigParser
         return new LotterySettings($algorithm, $seedFormat, $supported);
     }
 
-    /**
-     * @param mixed $raw
-     *
-     * @return list<Trigger>
-     */
-    private function parseTriggers(mixed $raw): array
-    {
-        if ($raw === []) {
-            return [];
-        }
-        if (!is_array($raw) || $this->isObject($raw)) {
-            throw new ConfigValidationException('"triggers" must be an array');
-        }
-
-        $triggers = [];
-        foreach ($raw as $index => $item) {
-            if (!$this->isObject($item)) {
-                throw new ConfigValidationException(sprintf('triggers[%d] must be an object', $index));
-            }
-            /** @var array<string, mixed> $item */
-            $slug = $this->requireString($item, 'slug', "triggers[$index].slug");
-            if (preg_match(self::SLUG_PATTERN, $slug) !== 1) {
-                throw new ConfigValidationException(sprintf('triggers[%d].slug "%s" is not a valid slug', $index, $slug));
-            }
-            if (!array_key_exists('active', $item) || !is_bool($item['active'])) {
-                throw new ConfigValidationException(sprintf('triggers[%d].active must be a boolean', $index));
-            }
-            if (!array_key_exists('aspects', $item) || !$this->isObject($item['aspects'])) {
-                throw new ConfigValidationException(sprintf('triggers[%d].aspects must be an object', $index));
-            }
-            /** @var array<string, mixed> $aspects */
-            $aspects = $item['aspects'];
-
-            $triggers[] = new Trigger($slug, $item['active'], $aspects);
-        }
-
-        return $triggers;
-    }
-
     private function parseAspect(string $slug, mixed $raw): Aspect
     {
         if (!$this->isObject($raw)) {
@@ -138,9 +96,17 @@ final class ConfigParser
             throw new ConfigValidationException(sprintf('aspect "%s" is missing "default"', $slug));
         }
 
+        $overridden = false;
+        if (array_key_exists('overridden', $raw)) {
+            if (!is_bool($raw['overridden'])) {
+                throw new ConfigValidationException(sprintf('aspects.%s.overridden must be a boolean', $slug));
+            }
+            $overridden = $raw['overridden'];
+        }
+
         $lottery = isset($raw['lottery']) ? $this->parseLotteryConfig($slug, $raw['lottery']) : null;
 
-        return new Aspect($type, $raw['default'], $lottery);
+        return new Aspect($type, $raw['default'], $lottery, $overridden);
     }
 
     private function parseLotteryConfig(string $slug, mixed $raw): LotteryConfig

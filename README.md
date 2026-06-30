@@ -10,7 +10,7 @@ is planned and will wrap this client with config, a facade, and auto-discovery.
 Deterministic, **fail-safe** flag evaluation that never throws into your
 application. Resolution follows the fixed Astrel pipeline:
 
-> **Trigger → Lottery → Default**
+> **Override → Lottery → Default**
 
 Conformant with the [Astrel SDK guide](https://github.com/astrelconfig/sdk-guide)
 (including the golden lottery vectors) and validated against the published
@@ -78,13 +78,13 @@ Config is only fetched by `refresh()` (and optionally once on construction).
 
 The `identifier` is the opaque value you bucket on (e.g. a user id). It is:
 
-- **Optional** — omit it and the lottery layer is skipped (triggers still apply,
+- **Optional** — omit it and the lottery layer is skipped (overrides still apply,
   then the default).
 - **Case-sensitive** — `"User-1"` ≠ `"user-1"`.
 - **Not normalised** — passed to the hash exactly as given.
 
 ```php
-// No identifier: triggers + default only.
+// No identifier: overrides + default only.
 $client->getBoolean('maintenance-banner');
 ```
 
@@ -97,10 +97,14 @@ $d = $client->getDetails('new-checkout', $userId);
 
 $d->value;        // resolved value
 $d->type;         // AspectType enum
-$d->via;          // ResolutionLayer::Trigger | Lottery | Default
+$d->via;          // ResolutionLayer::Override | Lottery | Default
 $d->bucket;       // lottery bucket index (when via === Lottery)
-$d->triggerSlug;  // trigger slug (when via === Trigger)
 ```
+
+> **Overrides** are pinned server-side: when the backend forces an aspect, the
+> SDK resolves it via the `Override` layer (ahead of any lottery), reported as
+> `override` in `getDetails()` and telemetry. There is no client-side targeting,
+> allowlist, or cohort layer in schema v1.
 
 ## Fetching & refreshing
 
@@ -110,8 +114,13 @@ PHP is usually request-scoped, so the SDK separates *fetching* from *evaluating*
 - **`refresh()`** performs a conditional `GET` (using `ETag` / `If-None-Match`).
   It returns `true` when it reaches the server (HTTP `200` or `304`), `false`
   when it is skipped, fails, or the payload is invalid. It **never throws**.
-- **`isStale()`** reports whether `pollInterval` seconds have elapsed since the
-  last fetch — handy to guard a per-request refresh.
+- **`isStale()`** reports whether the (jittered) `pollInterval` has elapsed since
+  the last fetch — handy to guard a per-request refresh.
+
+Per the SDK guide, the poll interval has a small random **jitter** applied
+(`pollJitter`, default ±20%) so that many processes sharing the same interval
+don't all refresh in lockstep (thundering herd). The jittered interval is fixed
+once per client instance.
 
 Recommended patterns:
 
@@ -204,6 +213,7 @@ All `Options` fields (only `endpoint` is required):
 |---|---|---|
 | `endpoint` | — | HTTPS CDN URL of the published config (`https://cdn.astrel.io/{teamSlug}/{projectId}/{environment}.json`) |
 | `pollInterval` | `60` | Seconds before config is considered stale |
+| `pollJitter` | `0.2` | Random spread applied to `pollInterval` (`0.2` = ±20%); `0` disables |
 | `fetchOnInit` | `true` | Fetch synchronously on construction |
 | `backoffBaseSeconds` | `1` | Initial retry delay after a failed fetch |
 | `backoffMaxSeconds` | `300` | Maximum retry delay |

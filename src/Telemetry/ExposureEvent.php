@@ -23,7 +23,6 @@ final class ExposureEvent
         public readonly ResolutionLayer $via,
         public readonly string $identifier,
         public readonly \DateTimeImmutable $timestamp,
-        public readonly ?string $triggerSlug = null,
         public readonly ?int $bucketIndex = null,
     ) {
     }
@@ -36,7 +35,6 @@ final class ExposureEvent
             via: $details->via,
             identifier: $identifier ?? '',
             timestamp: $timestamp,
-            triggerSlug: $details->triggerSlug,
             bucketIndex: $details->bucket,
         );
     }
@@ -53,9 +51,6 @@ final class ExposureEvent
             'identifier' => $this->identifier,
             'timestamp' => $this->timestamp->format(\DateTimeInterface::RFC3339),
         ];
-        if ($this->triggerSlug !== null) {
-            $out['trigger_slug'] = $this->triggerSlug;
-        }
         if ($this->bucketIndex !== null) {
             $out['bucket_index'] = $this->bucketIndex;
         }

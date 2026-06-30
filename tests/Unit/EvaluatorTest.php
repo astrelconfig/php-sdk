@@ -45,50 +45,44 @@ final class EvaluatorTest extends TestCase
         self::assertFalse($details->value);
     }
 
-    public function testActiveTriggerWinsOverLottery(): void
+    public function testOverriddenAspectWinsAndReportsOverrideLayer(): void
     {
+        $config = (new ConfigParser())->parse(Fixtures::newCheckout());
+
+        $details = $this->evaluator->resolve($config, 'force-checkout', 'user-123');
+
+        self::assertSame(ResolutionLayer::Override, $details->via);
+        self::assertTrue($details->value);
+        self::assertNull($details->bucket);
+    }
+
+    public function testOverrideIsGlobalEvenWithoutIdentifier(): void
+    {
+        $config = (new ConfigParser())->parse(Fixtures::newCheckout());
+
+        $details = $this->evaluator->resolve($config, 'force-checkout', null);
+
+        self::assertSame(ResolutionLayer::Override, $details->via);
+        self::assertTrue($details->value);
+    }
+
+    public function testOverrideBeatsLotteryWhenBothPresent(): void
+    {
+        // Defensive: backend omits lottery when overriding, but if both appear
+        // the override layer must still win.
         $payload = Fixtures::newCheckout();
-        $payload['triggers'][0]['active'] = true;
+        $payload['aspects']['new-checkout']['overridden'] = true;
+        $payload['aspects']['new-checkout']['default'] = true;
         $config = (new ConfigParser())->parse($payload);
 
-        // user-789 would normally win the "true" bucket via lottery anyway, so
-        // use user-123 (lottery would give false) to prove the trigger wins.
+        // user-123 would lose the lottery (false); override forces true.
         $details = $this->evaluator->resolve($config, 'new-checkout', 'user-123');
 
-        self::assertSame(ResolutionLayer::Trigger, $details->via);
-        self::assertTrue($details->value);
-        self::assertSame('force-checkout', $details->triggerSlug);
-    }
-
-    public function testTriggersAreGlobalEvenWithoutIdentifier(): void
-    {
-        $payload = Fixtures::newCheckout();
-        $payload['triggers'][0]['active'] = true;
-        $config = (new ConfigParser())->parse($payload);
-
-        $details = $this->evaluator->resolve($config, 'new-checkout', null);
-
-        self::assertSame(ResolutionLayer::Trigger, $details->via);
+        self::assertSame(ResolutionLayer::Override, $details->via);
         self::assertTrue($details->value);
     }
 
-    public function testFirstActiveTriggerWins(): void
-    {
-        $payload = Fixtures::newCheckout();
-        $payload['triggers'] = [
-            ['slug' => 'first', 'active' => false, 'aspects' => ['greeting' => 'from-first']],
-            ['slug' => 'second', 'active' => true, 'aspects' => ['greeting' => 'from-second']],
-            ['slug' => 'third', 'active' => true, 'aspects' => ['greeting' => 'from-third']],
-        ];
-        $config = (new ConfigParser())->parse($payload);
-
-        $details = $this->evaluator->resolve($config, 'greeting', null);
-
-        self::assertSame('from-second', $details->value);
-        self::assertSame('second', $details->triggerSlug);
-    }
-
-    public function testDefaultWhenNoLotteryAndNoTrigger(): void
+    public function testDefaultWhenNoLotteryAndNoOverride(): void
     {
         $config = (new ConfigParser())->parse(Fixtures::newCheckout());
 

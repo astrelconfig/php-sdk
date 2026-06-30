@@ -22,13 +22,6 @@ final class Fixtures
                 'algorithm' => 'sha256_mod10000',
                 'seed_format' => '{identifier}:{aspect_slug}',
             ],
-            'triggers' => [
-                [
-                    'slug' => 'force-checkout',
-                    'active' => false,
-                    'aspects' => ['new-checkout' => true],
-                ],
-            ],
             'aspects' => [
                 'new-checkout' => [
                     'type' => 'boolean',
@@ -39,6 +32,12 @@ final class Fixtures
                             ['value' => true, 'weight' => 5000],
                         ],
                     ],
+                ],
+                // Backend-pinned: forced value lives in "default", lottery omitted.
+                'force-checkout' => [
+                    'type' => 'boolean',
+                    'default' => true,
+                    'overridden' => true,
                 ],
                 'greeting' => [
                     'type' => 'string',

@@ -17,7 +17,6 @@ final class Details
         public readonly ?AspectType $type,
         public readonly ResolutionLayer $via,
         public readonly ?int $bucket = null,
-        public readonly ?string $triggerSlug = null,
     ) {
     }
 
@@ -42,9 +41,6 @@ final class Details
         ];
         if ($this->bucket !== null) {
             $out['bucket'] = $this->bucket;
-        }
-        if ($this->triggerSlug !== null) {
-            $out['trigger_slug'] = $this->triggerSlug;
         }
 
         return $out;
