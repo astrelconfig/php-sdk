@@ -22,7 +22,7 @@ Conformant with the [Astrel SDK guide](https://github.com/astrelconfig/sdk-guide
 
 ## Requirements
 
-- PHP 8.1+
+- PHP 8.2+
 - A [PSR-18](https://www.php-fig.org/psr/psr-18/) HTTP client and
   [PSR-17](https://www.php-fig.org/psr/psr-17/) factories. Any implementation
   works; they are auto-discovered. If you don't already have one:
